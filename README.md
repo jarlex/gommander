@@ -1,118 +1,106 @@
+# Gommander
 
-<!-- PROJECT LOGO -->
-<br />
-<p align="center">
-  <a href="https://github.com/jarlex/gommander">
-    <img src="images/gopher-gun.jpg" alt="Logo"
-  </a>
-  <h3 align="center">GoMMander</h3>
-</p>
+Gommander is a CLI tool built in Go for declarative HTTP API testing and automation. It allows you to run acceptance and stress tests defined in JSON configuration files.
 
-<!-- TABLE OF CONTENTS -->
-## Table of Contents
+## Features
 
-* [About the Project](#about-the-project)
-  * [Built With](#built-with)
-  * [Dependencies](#dependencies)
-* [Getting Started](#getting-started)
-  * [Prerequisites](#prerequisites)
-  * [Installation](#installation)
-* [Usage](#usage)
-* [Roadmap](#roadmap)
-* [Contributing](#contributing)
-* [License](#license)
-* [Contact](#contact)
-* [Acknowledgements](#acknowledgements)
+- **Declarative test plans**: Define complex test scenarios with variables, assertions, and variable extraction.
+- **Fail-fast validation**: Validates test plans before execution, providing contextual error messages.
+- **Detailed reporting**: Table and JSON output formats.
+- **Typed exit codes**: Easy integration into CI/CD pipelines.
 
+## Installation
 
-
-<!-- ABOUT THE PROJECT -->
-## About The Project
-GoMMander is a Go HTTP command that can test an API and make stress test.
-
-You can use gommander for automatize HTTP request. 
-
-### Built With
-We use Golang as the base language and docker images are provided for deployment.
-
-Use go mod as dependencies manager.
-
-### Dependencies
-TBD
-
-
-<!-- GETTING STARTED -->
-## Getting Started
-```bash
-#Installation by source
-go get github.com/jarlex/gommander
-cd $GO_PATH/github.com/jarlex/gommander
-./build.sh
-
-#Download image
-docker pull #TBD
+```sh
+go install github.com/jarlex/gommander@latest
 ```
 
-### Prerequisites
-* Go 1.26+
+Or clone the repository and build:
 
-### Installation
-TBD
+```sh
+git clone https://github.com/jarlex/gommander.git
+cd gommander
+make build
+```
 
-<!-- USAGE EXAMPLES -->
 ## Usage
 
-Run the CLI through Cobra command flow:
+Run tests using the CLI:
 
-```bash
-gommander --config ./path/to/plan-folder
+```sh
+gommander --config ./plan-directory
 ```
 
-Or from source:
+### Options
 
-```bash
-go run . --config ./testdata/fixtures/valid-plan
+- `--config`: Path to the test plan configuration directory or file.
+- `--dry-run`: Load and validate plan, print summary, and exit without executing.
+- `--format`: Output format: `table` (default) or `json`.
+- `--verbose`, `-v`: Show detailed request output.
+- `--quiet`, `-q`: Show only summary output.
+- `--timeout`: Override plan timeout (e.g., '30s', '1m').
+
+### Exit Codes
+
+- `0`: Success (all tests passed)
+- `1`: Validation/Configuration Error (invalid plan or arguments)
+- `2`: Test Failure (one or more tests failed)
+
+## Plan Format
+
+A test plan consists of Steps, which contain Tasks, which execute Requests.
+
+### Plan (plan.json)
+```json
+{
+  "name": "API Test Plan",
+  "timeout": "30s",
+  "variables": {
+    "base_url": "https://api.example.com"
+  },
+  "steps": [
+    {
+      "name": "Authentication",
+      "concurrentUsers": 1,
+      "tasks": [
+        {
+          "name": "Login",
+          "request": {
+            "url": "[[base_url]]/login",
+            "method": "POST",
+            "paramsBody": "{\"username\": \"test\", \"password\": \"password\"}",
+            "headers": {
+              "Content-Type": "application/json"
+            }
+          },
+          "asserts": [
+            {
+              "source": "status",
+              "operator": "equal",
+              "value": "200"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
 ```
 
-### Plan Contract Migration Notes
+### Plan Structure
 
-The JSON contract now enforces canonical field names:
+- **Plan**: Top level object. Can contain variables and a list of Steps.
+- **Step**: Represents a logical grouping. Supports `concurrentUsers` for basic load testing.
+- **Task**: A single action. Contains a Request, Asserts (for validation), and Extracts (for capturing variables from responses).
+- **Request**: The actual HTTP call configuration.
 
-- `previousData` (task field)
-- `paramsBody` (request field)
+### Assertions
 
-Legacy fields are no longer accepted as input:
+Assertions validate the HTTP response.
+- `source`: What to check (`status`, `body`, `header.[name]`)
+- `operator`: How to compare (`equal`, `contains`, `not_equal`)
+- `value`: Expected value.
 
-- `previusData`
-- `ParamsBody`
+### Variables
 
-When legacy fields are used, parsing now returns a migration error that tells you to use canonical names.
-
-<!-- ROADMAP -->
-## Roadmap
-TBD
-
-<!-- CONTRIBUTING -->
-## Contributing
-
-Contributions are what make the open source community such an amazing place to be learn, inspire, and create. Any contributions you make are **greatly appreciated**.
-
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-
-<!-- LICENSE -->
-## License
-Distributed under the MIT License. See `LICENSE` for more information.
-
-
-<!-- CONTACT -->
-## Contact
-TBD
-
-<!-- ACKNOWLEDGEMENTS -->
-## Acknowledgements
-TBD
+Variables are defined at the plan level or extracted during tasks. Use them in requests with `[[variable_name]]`.

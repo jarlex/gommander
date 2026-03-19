@@ -3,12 +3,14 @@ package plan
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"io"
 	"os"
 	"time"
 
+	"github.com/jarlex/gommander/gerrors"
 	"github.com/jarlex/gommander/httpclient"
+	"github.com/jarlex/gommander/report"
 	"github.com/jarlex/gommander/step"
 )
 
@@ -22,6 +24,7 @@ type Plan struct {
 	URL          string   `json:"url"`
 	Path         string   `json:"path"`
 	Insecure     bool     `json:"insecure"`
+	Timeout      string   `json:"timeout"`
 	StepsNames   []string `json:"steps"`
 	Steps        []*step.Step
 }
@@ -37,6 +40,25 @@ func Read(filePath string, steps map[string]*step.Step) (*Plan, error) {
 		return nil, fmt.Errorf("parse plan file %s: %w", filePath, err)
 	}
 
+	var valErrs []*gerrors.ValidationError
+	if p.Name == "" {
+		valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "name"})
+	}
+	if p.URL == "" {
+		valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "url"})
+	}
+	if len(p.StepsNames) == 0 {
+		valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "steps"})
+	}
+	if p.Timeout != "" {
+		if _, err := time.ParseDuration(p.Timeout); err != nil {
+			valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "timeout", Message: fmt.Sprintf("invalid timeout duration: %v", err)})
+		}
+	}
+	if len(valErrs) > 0 {
+		return nil, &gerrors.ValidationErrors{Errs: valErrs}
+	}
+
 	for _, stepName := range p.StepsNames {
 		resolvedStep := steps[stepName]
 		if resolvedStep == nil {
@@ -48,10 +70,16 @@ func Read(filePath string, steps map[string]*step.Step) (*Plan, error) {
 	return &p, nil
 }
 
-func (p *Plan) Execute(ctx context.Context) error {
+func (p *Plan) Execute(ctx context.Context, w io.Writer) (*report.PlanResult, error) {
 	cfg := httpclient.Config{
 		BaseURL:            p.URL,
 		InsecureSkipVerify: p.Insecure,
+	}
+
+	if p.Timeout != "" {
+		if d, err := time.ParseDuration(p.Timeout); err == nil {
+			cfg.Timeout = d
+		}
 	}
 
 	switch p.AuthType {
@@ -64,18 +92,25 @@ func (p *Plan) Execute(ctx context.Context) error {
 
 	client := httpclient.New(cfg)
 
+	result := &report.PlanResult{
+		Name: p.Name,
+	}
+
 	now := time.Now()
 	for _, s := range p.Steps {
-		if err := s.Execute(ctx, client, p.URL); err != nil {
-			return err
+		stepRes, err := s.Execute(ctx, client, p.URL, w)
+		if err != nil {
+			return result, err
 		}
+		result.Steps = append(result.Steps, *stepRes)
 	}
 
-	elapsed := time.Since(now)
-	_, err := fmt.Fprintf(os.Stdout, "Full Plan: %d\n", elapsed)
-	if err != nil {
-		return errors.New("failed to write plan execution output")
+	result.Duration = time.Since(now)
+
+	result.Summary()
+	if result.Failed > 0 {
+		return result, &gerrors.TestFailureError{Details: fmt.Sprintf("%d requests failed", result.Failed)}
 	}
 
-	return nil
+	return result, nil
 }

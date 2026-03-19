@@ -98,7 +98,7 @@ func TestExecuteRejectsMissingPreviousData(t *testing.T) {
 	tk := &Task{PreviousData: []string{"token"}, Request: &request.Request{}}
 
 	client := httpclient.NewWithDoer(http.DefaultClient, "http://localhost")
-	_, _, err := tk.Execute(context.Background(), client, "http://localhost", map[string]interface{}{})
+	_, _, _, err := tk.Execute(context.Background(), client, "http://localhost", map[string]interface{}{})
 	if err == nil {
 		t.Fatal("expected missing previous data error")
 	}
@@ -112,7 +112,7 @@ func TestExecuteRejectsTaskWithoutRequest(t *testing.T) {
 	tk := &Task{Name: "no-request"}
 
 	client := httpclient.NewWithDoer(http.DefaultClient, "http://localhost")
-	_, _, err := tk.Execute(context.Background(), client, "http://localhost", map[string]interface{}{})
+	_, _, _, err := tk.Execute(context.Background(), client, "http://localhost", map[string]interface{}{})
 	if err == nil {
 		t.Fatal("expected missing request error")
 	}
@@ -132,12 +132,12 @@ func TestExecuteRejectsUnexpectedStatus(t *testing.T) {
 	}
 
 	client := httpclient.NewWithDoer(&doerStub{status: 500, body: `{"token":"ok"}`}, "http://localhost")
-	_, _, err := tk.Execute(context.Background(), client, "http://localhost", map[string]interface{}{})
+	_, _, _, err := tk.Execute(context.Background(), client, "http://localhost", map[string]interface{}{})
 	if err == nil {
 		t.Fatal("expected status mismatch error")
 	}
 
-	if !strings.Contains(err.Error(), "Status not expected") {
+	if !strings.Contains(err.Error(), "expected status") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
@@ -155,7 +155,7 @@ func TestExecuteSucceedsAndReturnsNextData(t *testing.T) {
 	}
 
 	client := httpclient.NewWithDoer(&doerStub{status: 200, body: `{"token":"abc123"}`}, "http://localhost")
-	nextData, duration, err := tk.Execute(context.Background(), client, "http://localhost", map[string]interface{}{})
+	nextData, _, duration, err := tk.Execute(context.Background(), client, "http://localhost", map[string]interface{}{})
 	if err != nil {
 		t.Fatalf("expected success, got: %v", err)
 	}
@@ -183,7 +183,7 @@ func TestExecuteSucceedsWithPreviousData(t *testing.T) {
 	}
 
 	client := httpclient.NewWithDoer(&doerStub{status: 200, body: `{"result":"done"}`}, "http://localhost")
-	nextData, _, err := tk.Execute(context.Background(), client, "http://localhost", map[string]interface{}{"session": "xyz"})
+	nextData, _, _, err := tk.Execute(context.Background(), client, "http://localhost", map[string]interface{}{"session": "xyz"})
 	if err != nil {
 		t.Fatalf("expected success, got: %v", err)
 	}
@@ -207,7 +207,7 @@ func TestExecuteRejectsMissingNextDataWhenEmpty(t *testing.T) {
 	}
 
 	client := httpclient.NewWithDoer(&doerStub{status: 200, body: `{"status":""}`}, "http://localhost")
-	_, _, err := tk.Execute(context.Background(), client, "http://localhost", map[string]interface{}{})
+	_, _, _, err := tk.Execute(context.Background(), client, "http://localhost", map[string]interface{}{})
 	if err == nil {
 		t.Fatal("expected error for empty nextData field in response")
 	}
@@ -230,7 +230,7 @@ func TestExecuteWithNilPreviousDataSucceeds(t *testing.T) {
 	}
 
 	client := httpclient.NewWithDoer(&doerStub{status: 200, body: `{"ok":true}`}, "http://localhost")
-	_, _, err := tk.Execute(context.Background(), client, "http://localhost", nil)
+	_, _, _, err := tk.Execute(context.Background(), client, "http://localhost", nil)
 	if err != nil {
 		t.Fatalf("expected success with nil previousData, got: %v", err)
 	}

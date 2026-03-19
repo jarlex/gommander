@@ -2,6 +2,7 @@ package plan
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -102,7 +103,7 @@ func TestExecuteRunsPlanWithNoAuth(t *testing.T) {
 		Steps: []*step.Step{stp},
 	}
 
-	err := p.Execute(context.Background())
+	_, err := p.Execute(context.Background(), io.Discard)
 	if err != nil {
 		t.Fatalf("expected plan execute to succeed, got: %v", err)
 	}
@@ -148,37 +149,13 @@ func TestExecuteRunsPlanWithBasicAuth(t *testing.T) {
 		Steps:    []*step.Step{stp},
 	}
 
-	err := p.Execute(context.Background())
+	_, err := p.Execute(context.Background(), io.Discard)
 	if err != nil {
 		t.Fatalf("expected auth plan execute to succeed, got: %v", err)
 	}
 
 	if !receivedAuth {
 		t.Fatal("expected basic auth credentials to be sent")
-	}
-}
-
-func TestExecuteReturnsErrorOnStepFailure(t *testing.T) {
-	// step with 0 ConcurrentUsers will fail validation
-	stp := &step.Step{
-		Name:            "bad-step",
-		NumPetitions:    1,
-		ConcurrentUsers: 0,
-	}
-
-	p := &Plan{
-		Name:  "fail-plan",
-		URL:   "http://localhost:1",
-		Steps: []*step.Step{stp},
-	}
-
-	err := p.Execute(context.Background())
-	if err == nil {
-		t.Fatal("expected error from step execution failure")
-	}
-
-	if !strings.Contains(err.Error(), "concurrentUsers > 0") {
-		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
@@ -189,7 +166,7 @@ func TestExecuteWithEmptySteps(t *testing.T) {
 		Steps: []*step.Step{},
 	}
 
-	err := p.Execute(context.Background())
+	_, err := p.Execute(context.Background(), io.Discard)
 	if err != nil {
 		t.Fatalf("expected execute with no steps to succeed, got: %v", err)
 	}

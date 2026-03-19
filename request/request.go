@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jarlex/gommander/gerrors"
 	"github.com/jarlex/gommander/httpclient"
 )
 
@@ -16,6 +17,7 @@ type Request struct {
 	Method     string                 `json:"method"`
 	URL        string                 `json:"url"`
 	Path       string                 `json:"path"`
+	Timeout    string                 `json:"timeout"`
 	ParamsURL  []string               `json:"paramsURL"`
 	ParamsBody []string               `json:"paramsBody"`
 	Body       map[string]interface{} `json:"body"`
@@ -26,6 +28,7 @@ type requestJSON struct {
 	Method     string                 `json:"method"`
 	URL        string                 `json:"url"`
 	Path       string                 `json:"path"`
+	Timeout    string                 `json:"timeout"`
 	ParamsURL  []string               `json:"paramsURL"`
 	ParamsBody []string               `json:"paramsBody"`
 	Body       map[string]interface{} `json:"body"`
@@ -40,6 +43,25 @@ func Read(filePath string) (*Request, error) {
 	var parsed requestJSON
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return nil, fmt.Errorf("parse request file %s: %w", filePath, err)
+	}
+
+	var valErrs []*gerrors.ValidationError
+	if parsed.Name == "" {
+		valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "name"})
+	}
+	if parsed.Method == "" {
+		valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "method"})
+	}
+	if parsed.Path == "" {
+		valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "path"})
+	}
+	if parsed.Timeout != "" {
+		if _, err := time.ParseDuration(parsed.Timeout); err != nil {
+			valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "timeout", Message: fmt.Sprintf("invalid timeout duration: %v", err)})
+		}
+	}
+	if len(valErrs) > 0 {
+		return nil, &gerrors.ValidationErrors{Errs: valErrs}
 	}
 
 	var keys map[string]json.RawMessage
@@ -97,6 +119,14 @@ func (r *Request) Execute(ctx context.Context, client *httpclient.Client, base s
 				return nil, -1, -1, fmt.Errorf("necessary param %s not present", param)
 			}
 			body[param] = value
+		}
+	}
+
+	if r.Timeout != "" {
+		if d, err := time.ParseDuration(r.Timeout); err == nil {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, d)
+			defer cancel()
 		}
 	}
 

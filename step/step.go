@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"sync"
 	"time"
 
+	"github.com/jarlex/gommander/gerrors"
 	"github.com/jarlex/gommander/httpclient"
+	"github.com/jarlex/gommander/report"
 	"github.com/jarlex/gommander/task"
 )
 
@@ -31,6 +34,23 @@ func Read(filePath string, tasks map[string]*task.Task) (*Step, error) {
 		return nil, fmt.Errorf("parse step file %s: %w", filePath, err)
 	}
 
+	var valErrs []*gerrors.ValidationError
+	if s.Name == "" {
+		valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "name"})
+	}
+	if len(s.TasksNames) == 0 {
+		valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "tasks"})
+	}
+	if s.ConcurrentUsers <= 0 {
+		valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "concurrentUsers", Message: "must be > 0"})
+	}
+	if s.NumPetitions <= 0 {
+		valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "numPetitions", Message: "must be > 0"})
+	}
+	if len(valErrs) > 0 {
+		return nil, &gerrors.ValidationErrors{Errs: valErrs}
+	}
+
 	for _, taskName := range s.TasksNames {
 		resolvedTask := tasks[taskName]
 		if resolvedTask == nil {
@@ -42,18 +62,21 @@ func Read(filePath string, tasks map[string]*task.Task) (*Step, error) {
 	return &s, nil
 }
 
-func (s *Step) Execute(ctx context.Context, client *httpclient.Client, base string) error {
-	if s.ConcurrentUsers <= 0 {
-		return fmt.Errorf("step %s requires concurrentUsers > 0", s.Name)
-	}
-
-	if s.NumPetitions < 0 {
-		return fmt.Errorf("step %s requires numPetitions >= 0", s.Name)
-	}
-
+func (s *Step) Execute(ctx context.Context, client *httpclient.Client, base string, w io.Writer) (*report.StepResult, error) {
 	var wg sync.WaitGroup
-	errCh := make(chan error, s.ConcurrentUsers)
+	reqCh := make(chan report.RequestResult, s.ConcurrentUsers*2)
 	wg.Add(s.ConcurrentUsers)
+
+	var results []report.RequestResult
+	doneCh := make(chan struct{})
+	go func() {
+		for r := range reqCh {
+			results = append(results, r)
+		}
+		close(doneCh)
+	}()
+
+	startTime := time.Now()
 
 	for user := 0; user < s.ConcurrentUsers; user++ {
 		go func(user int) {
@@ -61,34 +84,43 @@ func (s *Step) Execute(ctx context.Context, client *httpclient.Client, base stri
 
 			for petition := user; petition < s.NumPetitions; petition += s.ConcurrentUsers {
 				var previousData map[string]interface{}
-				var totalTime int64
-				totalTime = 0
 
 				for _, tsk := range s.Tasks {
 					var duration time.Duration
+					var status int
 					var err error
-					previousData, duration, err = tsk.Execute(ctx, client, base, previousData)
-					if err != nil {
-						errCh <- fmt.Errorf("%s|U%d|FAIL|%s|%d|%w", s.Name, user, tsk.Name, petition, err)
-						return
-					}
-					fmt.Printf("%s|U%d|%d ns|T%s|%d\n", s.Name, user, duration.Nanoseconds(), tsk.Name, petition)
-					totalTime = totalTime + duration.Nanoseconds()
-				}
+					previousData, status, duration, err = tsk.Execute(ctx, client, base, previousData)
 
-				fmt.Printf("T|%s|U%d|%d ns|%d\n", s.Name, user, totalTime, petition)
+					reqCh <- report.RequestResult{
+						StepName:       s.Name,
+						TaskName:       tsk.Name,
+						RequestName:    tsk.NameRequest,
+						User:           user,
+						Petition:       petition,
+						Duration:       duration,
+						StatusCode:     status,
+						ExpectedStatus: tsk.ExpectedStatus,
+						Err:            err,
+					}
+
+					if err != nil {
+						// Break to next petition, skipping remaining tasks for this petition
+						break
+					}
+				}
 			}
 		}(user)
 	}
 
 	wg.Wait()
-	close(errCh)
+	close(reqCh)
+	<-doneCh
 
-	for err := range errCh {
-		if err != nil {
-			return err
-		}
+	res := &report.StepResult{
+		Name:     s.Name,
+		Results:  results,
+		Duration: time.Since(startTime),
 	}
 
-	return nil
+	return res, nil
 }

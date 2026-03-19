@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -31,7 +32,7 @@ func TestPlanStepTaskRequestWiringLoadsAndExecutes(t *testing.T) {
 
 	cfg.Plan.URL = server.URL
 
-	if err := cfg.Plan.Execute(context.Background()); err != nil {
+	if _, err := cfg.Plan.Execute(context.Background(), io.Discard); err != nil {
 		t.Fatalf("plan execution failed: %v", err)
 	}
 }

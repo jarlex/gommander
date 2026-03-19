@@ -2,6 +2,7 @@ package step
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -64,39 +65,11 @@ func TestReadRejectsUnknownTaskReference(t *testing.T) {
 	}
 }
 
-func TestExecuteRejectsNonPositiveConcurrentUsers(t *testing.T) {
-	s := &Step{Name: "invalid", NumPetitions: 10, ConcurrentUsers: 0}
-
-	client := httpclient.NewWithDoer(http.DefaultClient, "http://localhost")
-	err := s.Execute(context.Background(), client, "http://localhost")
-	if err == nil {
-		t.Fatal("expected validation error")
-	}
-
-	if !strings.Contains(err.Error(), "concurrentUsers > 0") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-func TestExecuteRejectsNegativePetitions(t *testing.T) {
-	s := &Step{Name: "neg-petitions", NumPetitions: -1, ConcurrentUsers: 1}
-
-	client := httpclient.NewWithDoer(http.DefaultClient, "http://localhost")
-	err := s.Execute(context.Background(), client, "http://localhost")
-	if err == nil {
-		t.Fatal("expected validation error for negative petitions")
-	}
-
-	if !strings.Contains(err.Error(), "numPetitions >= 0") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
 func TestExecuteRunsWithValidConcurrency(t *testing.T) {
 	s := &Step{Name: "valid", NumPetitions: 3, ConcurrentUsers: 2, Tasks: []*task.Task{}}
 
 	client := httpclient.NewWithDoer(http.DefaultClient, "http://localhost")
-	err := s.Execute(context.Background(), client, "http://localhost")
+	_, err := s.Execute(context.Background(), client, "http://localhost", io.Discard)
 	if err != nil {
 		t.Fatalf("expected nil error, got %v", err)
 	}
@@ -131,9 +104,12 @@ func TestExecuteRunsConcurrentWorkersWithTasks(t *testing.T) {
 
 	client := httpclient.New(httpclient.Config{BaseURL: server.URL, InsecureSkipVerify: true})
 
-	err := s.Execute(context.Background(), client, server.URL)
+	res, err := s.Execute(context.Background(), client, server.URL, io.Discard)
 	if err != nil {
 		t.Fatalf("expected concurrent step execution to succeed, got: %v", err)
+	}
+	if len(res.Results) != 4 {
+		t.Fatalf("expected 4 results, got %d", len(res.Results))
 	}
 }
 
@@ -151,12 +127,12 @@ func TestExecuteReturnsErrorWhenTaskFails(t *testing.T) {
 	}
 
 	client := httpclient.NewWithDoer(http.DefaultClient, "http://localhost")
-	err := s.Execute(context.Background(), client, "http://localhost")
-	if err == nil {
-		t.Fatal("expected error from task failure")
+	res, err := s.Execute(context.Background(), client, "http://localhost", io.Discard)
+	if err != nil {
+		t.Fatalf("expected no execution error (errors are collected in results), got: %v", err)
 	}
 
-	if !strings.Contains(err.Error(), "has no request linked") {
-		t.Fatalf("unexpected error: %v", err)
+	if len(res.Results) != 1 || res.Results[0].Err == nil {
+		t.Fatalf("expected a failed result, got: %+v", res.Results)
 	}
 }

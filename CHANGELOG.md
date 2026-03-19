@@ -5,6 +5,21 @@ Gommander api testing
 ## [0.1.0] - 2019-10-14
 - Initial Commit
 
+## [0.3.0] - 2026-03-19
+
+### Added
+- **Typed Exit Codes**: 
+  - `0`: Success
+  - `1`: User/Configuration Validation Error
+  - `2`: Test/Assertion Failure
+- **Validation**: Fail-fast validation across Plan, Step, Task, and Request during loading.
+- **Reporting Interface**: Unified reporting layer with `TableReporter` (default) and `JSONReporter` (`--format json`).
+- **CLI Flags**: Added `--dry-run`, `--format`, `--verbose`, `--quiet`, and `--timeout` for more control over execution and output.
+- **Documentation**: Completely overhauled `README.md` with installation, CLI usage, exit codes, and JSON format reference.
+
+### Changed
+- Refactored `Execute` methods to return structured `Result` types instead of printing directly to stdout.
+
 ## [0.2.0] - 2026-03-19
 
 ### Changed

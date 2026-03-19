@@ -3,11 +3,11 @@ package task
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"time"
 
+	"github.com/jarlex/gommander/gerrors"
 	"github.com/jarlex/gommander/httpclient"
 	"github.com/jarlex/gommander/request"
 )
@@ -40,6 +40,20 @@ func Read(filePath string, requests map[string]*request.Request) (*Task, error) 
 		return nil, fmt.Errorf("parse task file %s: %w", filePath, err)
 	}
 
+	var valErrs []*gerrors.ValidationError
+	if parsed.Name == "" {
+		valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "name"})
+	}
+	if parsed.NameRequest == "" {
+		valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "request"})
+	}
+	if parsed.ExpectedStatus == 0 {
+		valErrs = append(valErrs, &gerrors.ValidationError{File: filePath, Field: "expectedStatus"})
+	}
+	if len(valErrs) > 0 {
+		return nil, &gerrors.ValidationErrors{Errs: valErrs}
+	}
+
 	var keys map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &keys); err != nil {
 		return nil, fmt.Errorf("decode task keys %s: %w", filePath, err)
@@ -66,27 +80,27 @@ func Read(filePath string, requests map[string]*request.Request) (*Task, error) 
 	return &t, nil
 }
 
-func (t *Task) Execute(ctx context.Context, client *httpclient.Client, base string, previousData map[string]interface{}) (map[string]interface{}, time.Duration, error) {
+func (t *Task) Execute(ctx context.Context, client *httpclient.Client, base string, previousData map[string]interface{}) (map[string]interface{}, int, time.Duration, error) {
 	if t.Request == nil {
-		return nil, -1, fmt.Errorf("task %s has no request linked", t.Name)
+		return nil, 0, -1, fmt.Errorf("task %s has no request linked", t.Name)
 	}
 
 	if t.PreviousData != nil {
 		for _, field := range t.PreviousData {
 			value, ok := previousData[field]
 			if !ok || value == "" {
-				return nil, -1, fmt.Errorf("%s mandatory and not present in previousData", field)
+				return nil, 0, -1, fmt.Errorf("%s mandatory and not present in previousData", field)
 			}
 		}
 	}
 
 	resp, status, duration, err := t.Request.Execute(ctx, client, base, previousData)
 	if err != nil {
-		return nil, -1, err
+		return nil, status, -1, err
 	}
 
 	if status != t.ExpectedStatus {
-		return nil, -1, errors.New("Status not expected")
+		return nil, status, duration, fmt.Errorf("expected status %d, got %d", t.ExpectedStatus, status)
 	}
 
 	nextData := make(map[string]interface{})
@@ -94,11 +108,11 @@ func (t *Task) Execute(ctx context.Context, client *httpclient.Client, base stri
 	if t.NextData != nil {
 		for _, field := range t.NextData {
 			if resp[field] == "" {
-				return nil, -1, fmt.Errorf("%s mandatory and not present in nextData", field)
+				return nil, status, duration, fmt.Errorf("%s mandatory and not present in nextData", field)
 			}
 			nextData[field] = resp[field]
 		}
 	}
 
-	return nextData, duration, nil
+	return nextData, status, duration, nil
 }
