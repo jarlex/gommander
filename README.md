@@ -3,7 +3,7 @@
 <br />
 <p align="center">
   <a href="https://github.com/jarlex/gommander">
-    <img src="images/gopher-gun.jpg" alt="Logo" width="180" height="180">
+    <img src="images/gopher-gun.jpg" alt="Logo"
   </a>
   <h3 align="center">GoMMander</h3>
 </p>
@@ -54,14 +54,39 @@ docker pull #TBD
 ```
 
 ### Prerequisites
-* Golang 1.12.5
+* Go 1.26+
 
 ### Installation
 TBD
 
 <!-- USAGE EXAMPLES -->
 ## Usage
-TBD
+
+Run the CLI through Cobra command flow:
+
+```bash
+gommander --config ./path/to/plan-folder
+```
+
+Or from source:
+
+```bash
+go run . --config ./testdata/fixtures/valid-plan
+```
+
+### Plan Contract Migration Notes
+
+The JSON contract now enforces canonical field names:
+
+- `previousData` (task field)
+- `paramsBody` (request field)
+
+Legacy fields are no longer accepted as input:
+
+- `previusData`
+- `ParamsBody`
+
+When legacy fields are used, parsing now returns a migration error that tells you to use canonical names.
 
 <!-- ROADMAP -->
 ## Roadmap

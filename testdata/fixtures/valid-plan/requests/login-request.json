@@ -1,0 +1,11 @@
+{
+  "name": "login-request",
+  "method": "POST",
+  "url": "",
+  "path": "/login",
+  "paramsURL": [],
+  "paramsBody": [],
+  "body": {
+    "tenant": "acme"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "request-with-params-body",
+  "method": "POST",
+  "url": "",
+  "path": "/with-body",
+  "paramsURL": [],
+  "paramsBody": ["password"],
+  "body": {
+    "tenant": "acme"
+  }
+}

@@ -1,12 +1,15 @@
 package main
 
 import (
-    "github.com/jarlex/gommander/command"
+	"fmt"
+	"os"
+
+	"github.com/jarlex/gommander/command"
 )
 
-// This is an example main
-
 func main() {
-    config := command.Read("plan")
-    config.Plan.Execute()
+	if err := command.Execute(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

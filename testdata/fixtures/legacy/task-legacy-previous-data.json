@@ -1,0 +1,7 @@
+{
+  "name": "legacy-task",
+  "previusData": ["token"],
+  "nextData": [],
+  "expectedStatus": 200,
+  "request": "legacy-request"
+}

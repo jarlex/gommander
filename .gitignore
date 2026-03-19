@@ -10,3 +10,6 @@
 
 # Output of the go coverage tool, specifically when used with LiteIDE
 *.out
+
+# Vendored dependencies (managed by go mod vendor)
+vendor/

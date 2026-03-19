@@ -1,0 +1,6 @@
+{
+  "name": "main",
+  "numPetitions": 2,
+  "concurrentUsers": 2,
+  "tasks": ["login"]
+}

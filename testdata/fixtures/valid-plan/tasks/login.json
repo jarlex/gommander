@@ -1,0 +1,7 @@
+{
+  "name": "login",
+  "previousData": [],
+  "nextData": ["token"],
+  "expectedStatus": 200,
+  "request": "login-request"
+}
