@@ -62,7 +62,7 @@ func Read(filePath string, tasks map[string]*task.Task) (*Step, error) {
 	return &s, nil
 }
 
-func (s *Step) Execute(ctx context.Context, client *httpclient.Client, base string, w io.Writer) (*report.StepResult, error) {
+func (s *Step) Execute(ctx context.Context, client *httpclient.Client, base string, w io.Writer, onResult func(report.RequestResult)) (*report.StepResult, error) {
 	var wg sync.WaitGroup
 	reqCh := make(chan report.RequestResult, s.ConcurrentUsers*2)
 	wg.Add(s.ConcurrentUsers)
@@ -71,6 +71,9 @@ func (s *Step) Execute(ctx context.Context, client *httpclient.Client, base stri
 	doneCh := make(chan struct{})
 	go func() {
 		for r := range reqCh {
+			if onResult != nil {
+				onResult(r)
+			}
 			results = append(results, r)
 		}
 		close(doneCh)

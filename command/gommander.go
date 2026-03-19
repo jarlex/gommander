@@ -76,7 +76,7 @@ var rootCmd = &cobra.Command{
 			return nil
 		}
 
-		result, err := cnf.Plan.Execute(cmd.Context(), cmd.OutOrStdout())
+		result, err := cnf.Plan.Execute(cmd.Context(), cmd.OutOrStdout(), nil)
 		if result != nil {
 			var r report.Reporter
 			if format == "json" {
@@ -97,7 +97,10 @@ func Execute() error {
 	return rootCmd.Execute()
 }
 
-func initConfig(_ *cobra.Command, _ []string) error {
+func initConfig(cmd *cobra.Command, _ []string) error {
+	if cmd.Name() == "tui" {
+		return nil
+	}
 	configPath := cfgFile
 	if configPath == "" {
 		configPath = "plan"

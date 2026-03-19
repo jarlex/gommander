@@ -103,7 +103,7 @@ func TestExecuteRunsPlanWithNoAuth(t *testing.T) {
 		Steps: []*step.Step{stp},
 	}
 
-	_, err := p.Execute(context.Background(), io.Discard)
+	_, err := p.Execute(context.Background(), io.Discard, nil)
 	if err != nil {
 		t.Fatalf("expected plan execute to succeed, got: %v", err)
 	}
@@ -149,7 +149,7 @@ func TestExecuteRunsPlanWithBasicAuth(t *testing.T) {
 		Steps:    []*step.Step{stp},
 	}
 
-	_, err := p.Execute(context.Background(), io.Discard)
+	_, err := p.Execute(context.Background(), io.Discard, nil)
 	if err != nil {
 		t.Fatalf("expected auth plan execute to succeed, got: %v", err)
 	}
@@ -166,7 +166,7 @@ func TestExecuteWithEmptySteps(t *testing.T) {
 		Steps: []*step.Step{},
 	}
 
-	_, err := p.Execute(context.Background(), io.Discard)
+	_, err := p.Execute(context.Background(), io.Discard, nil)
 	if err != nil {
 		t.Fatalf("expected execute with no steps to succeed, got: %v", err)
 	}

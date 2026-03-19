@@ -32,7 +32,7 @@ func TestPlanStepTaskRequestWiringLoadsAndExecutes(t *testing.T) {
 
 	cfg.Plan.URL = server.URL
 
-	if _, err := cfg.Plan.Execute(context.Background(), io.Discard); err != nil {
+	if _, err := cfg.Plan.Execute(context.Background(), io.Discard, nil); err != nil {
 		t.Fatalf("plan execution failed: %v", err)
 	}
 }

@@ -70,7 +70,7 @@ func Read(filePath string, steps map[string]*step.Step) (*Plan, error) {
 	return &p, nil
 }
 
-func (p *Plan) Execute(ctx context.Context, w io.Writer) (*report.PlanResult, error) {
+func (p *Plan) Execute(ctx context.Context, w io.Writer, onResult func(report.RequestResult)) (*report.PlanResult, error) {
 	cfg := httpclient.Config{
 		BaseURL:            p.URL,
 		InsecureSkipVerify: p.Insecure,
@@ -98,7 +98,7 @@ func (p *Plan) Execute(ctx context.Context, w io.Writer) (*report.PlanResult, er
 
 	now := time.Now()
 	for _, s := range p.Steps {
-		stepRes, err := s.Execute(ctx, client, p.URL, w)
+		stepRes, err := s.Execute(ctx, client, p.URL, w, onResult)
 		if err != nil {
 			return result, err
 		}
