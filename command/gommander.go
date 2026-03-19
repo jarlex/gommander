@@ -12,7 +12,7 @@ import (
 
 // Version is the current application version.
 // Updated via .version file or -ldflags at build time.
-var Version = "0.2.0"
+var Version = "0.4.0"
 
 var cfgFile string
 var dryRun bool
@@ -35,7 +35,7 @@ func init() {
 
 var rootCmd = &cobra.Command{
 	Use:     "gommander",
-	Version: "0.2.0",
+	Version: "0.4.0",
 	Short:   "root command of gommander",
 	Long:    `This binary can make acceptance and stress tests`,
 	RunE: func(cmd *cobra.Command, args []string) error {
