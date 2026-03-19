@@ -13,3 +13,6 @@
 
 # Vendored dependencies (managed by go mod vendor)
 vendor/
+bin/
+gommander
+test_dump.go

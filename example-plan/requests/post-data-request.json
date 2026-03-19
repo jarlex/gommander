@@ -1,0 +1,11 @@
+{
+  "name": "post-data-request",
+  "method": "POST",
+  "url": "",
+  "path": "/post",
+  "paramsURL": [],
+  "paramsBody": [],
+  "body": {
+    "hello": "world"
+  }
+}

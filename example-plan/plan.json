@@ -1,0 +1,11 @@
+{
+  "type": "acceptance",
+  "name": "Local API Test Plan",
+  "authType": "",
+  "authUser": "",
+  "authPass": "",
+  "authEndpoint": "",
+  "url": "http://127.0.0.1:8080",
+  "path": "",
+  "steps": ["load"]
+}

@@ -1,0 +1,7 @@
+{
+  "name": "post-data",
+  "previousData": [],
+  "nextData": [],
+  "expectedStatus": 200,
+  "request": "post-data-request"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "get-info-request",
+  "method": "GET",
+  "url": "",
+  "path": "/delay/2",
+  "paramsURL": [],
+  "paramsBody": [],
+  "body": {}
+}

@@ -1,0 +1,7 @@
+{
+  "name": "get-info",
+  "previousData": [],
+  "nextData": [],
+  "expectedStatus": 200,
+  "request": "get-info-request"
+}

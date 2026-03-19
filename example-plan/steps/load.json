@@ -1,0 +1,6 @@
+{
+  "name": "load",
+  "numPetitions": 200,
+  "concurrentUsers": 5,
+  "tasks": ["get-info", "post-data"]
+}

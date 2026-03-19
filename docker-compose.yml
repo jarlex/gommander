@@ -1,0 +1,8 @@
+version: "3"
+services:
+  httpbin:
+    image: mccutchen/go-httpbin:latest
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
